@@ -1,28 +1,66 @@
-cmake_minimum_required(VERSION 3.25) # yall need cmake 3.25 at minimum
+cmake_minimum_required(VERSION 3.28)
 
+project(FractalEngine VERSION 0.2.0 LANGUAGES CXX CUDA)
 
-project(
-    FractalEngine
-    VERSION 0.1.0
-    DESCRIPTION "GPU-based Fractal Engine"
-    LANGUAGES CXX
-)
-
-
-set(CMAKE_CXX_STANDARD 17) # C++17 is used here, cuz why not ?
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
 
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
-add_executable(# main.cpp is the default executable
-    FractalEngine
+# RTX 5050: NVIDIA Blackwell architecture
+set(CMAKE_CUDA_ARCHITECTURES 120 CACHE STRING
+    "CUDA architecture for RTX 5050 (Blackwell)")
+
+include(FetchContent)
+
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG 3.4
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(glfw)
+
+find_package(CUDAToolkit REQUIRED)
+find_package(OpenGL REQUIRED)
+
+add_executable(FractalEngine
     src/main.cpp
+    src/fractal.cu
 )
 
-
-target_include_directories(
-    FractalEngine
-    PRIVATE
-    ${PROJECT_SOURCE_DIR}/include
+target_include_directories(FractalEngine PRIVATE
+    include
 )
-#header files 
+
+target_link_libraries(FractalEngine PRIVATE
+    glfw
+    OpenGL::GL
+    CUDA::cudart
+)
+
+target_compile_definitions(FractalEngine PRIVATE
+    GLFW_INCLUDE_NONE
+)
+
+set_target_properties(FractalEngine PROPERTIES
+    CUDA_SEPARABLE_COMPILATION ON
+    CUDA_RESOLVE_DEVICE_SYMBOLS ON
+    CUDA_ARCHITECTURES "${CMAKE_CUDA_ARCHITECTURES}"
+)
+
+if(MSVC)
+    target_compile_options(FractalEngine PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:/W4>
+    )
+else()
+    target_compile_options(FractalEngine PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic>
+    )
+endif()
